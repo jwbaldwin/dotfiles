@@ -6,11 +6,11 @@ single_window_max_width = 1680
 hud_style = "layouts"
 
 [settings.gaps]
-inner = 12
-top = 12
-bottom = 12
-left = 12
-right = 12
+inner = 18
+top = 18
+bottom = 18
+left = 18
+right = 18
 
 [[rules]]
 bundle_id = "company.thebrowser.Browser"
@@ -42,4 +42,26 @@ action = "float"
 
 [[rules]]
 bundle_id = "io.tailscale.ipn.macos"
+action = "float"
+
+[[rules]]
+bundle_id = "net.imput.helium"
+action = "route"
+workspace = 1
+
+[[rules]]
+bundle_id = "com.tinyspeck.slackmacgap"
+action = "route"
+workspace = 1
+
+[[rules]]
+bundle_id = "com.1password.1password"
+action = "float"
+
+[[rules]]
+bundle_id = "anomaly.hex"
+action = "float"
+
+[[rules]]
+bundle_id = "com.apple.systempreferences"
 action = "float"
