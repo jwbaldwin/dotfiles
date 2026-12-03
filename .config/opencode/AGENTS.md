@@ -16,7 +16,7 @@
 | MR feedback, reviewer comments | `mr-comment-triage` |
 | "babysit", watch CI or Greptile | `babysit` |
 | Write as James, Slack drafts, MR text | `writing-style` |
-| Explain or teach a technical topic | `explain` |
+| Explain a technical topic | `explain` |
 | Files in the dotfiles repo | `dotfiles` |
 
 ## How to work
