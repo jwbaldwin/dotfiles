@@ -148,6 +148,21 @@ install_browse() {
 	success "browse installed. To pair Helium: add https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg, then run 'browse pair' and enter the code in the extension's Options."
 }
 
+install_terminal_browser() {
+	if command_exists terminal-browser; then
+		success "terminal-browser is already installed."
+		return
+	fi
+
+	info "Installing terminal-browser..."
+	curl -fsSL https://terminal-browser.sh/install | bash
+
+	if [[ ! -x "$HOME/.local/bin/terminal-browser" ]]; then
+		fail "terminal-browser installation failed."
+	fi
+	success "terminal-browser installed."
+}
+
 # --- Main ---
 
 main() {
@@ -160,6 +175,7 @@ main() {
 	install_rust
 	install_mise_languages
 	install_browse
+	install_terminal_browser
 
 	echo ""
 	success "Bootstrap complete!"
