@@ -3,7 +3,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 // settings.json holds the personal default. Pi has no per-machine settings layer,
 // so work machines (WORK=true in the untracked ~/.zshenv) switch fresh sessions here.
 const WORK_PROVIDER = "vercel-ai-gateway";
-const WORK_MODEL = "anthropic/claude-opus-5.5-fast";
+const WORK_MODEL = "google/gemini-4-neon";
 
 // Pi gives extensions no way to tell a CLI-chosen model from the settings default.
 const modelChosenOnCommandLine = process.argv.some((arg) => /^--models?(=|$)/.test(arg));
