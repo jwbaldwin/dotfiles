@@ -170,6 +170,14 @@ create merge request with:
 
 Create bottom-to-top so target bookmark MRs exist before dependent MRs.
 
+Right after creating each MR, register the current Rex pi tab so the `my-mrs` watch can wake or resume this session on CI failures, comments, or bot reviews:
+
+```bash
+mr-tab register "<gitlab_path>!<iid>" --branch "<source-bookmark>"
+```
+
+If `$REX_SESSION` or `$REX_BLOCK` is unset (not running in Rex), skip registration.
+
 ### 8. Assign Reviewers And James
 
 After each MR is created, pick two reviewers from the default list and assign them with the GitLab API. Assign James as assignee (`assignee_id=29954463`).
