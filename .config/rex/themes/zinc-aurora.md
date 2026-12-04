@@ -47,7 +47,7 @@ Hex values are sRGB. Rex keeps Display P3 values for most colors, with these as 
 | `Workspace.darkThemeID` | `custom-3CDFFB57-3E04-481B-B1B1-D901B902E36A` |
 | `Workspace.lightThemeID` | `merino-light` |
 | `Workspace.appearance` | `dark` |
-| `Workspace.interfaceStyle` | `blendTheme` (window chrome takes its colors from the theme) |
+| `Workspace.interfaceStyle` | `modern` (see `~/.config/rex/preferences.md` for all other Rex macOS defaults, including window opacity and blur) |
 
 Domain: `com.superlogical.rex` (`~/Library/Preferences/com.superlogical.rex.plist`). App: `/Applications/Rex Beta.app`.
 
@@ -75,7 +75,7 @@ subprocess.run(["defaults", "write", domain, "Workspace.darkThemeID", theme["id"
 PY
 
 defaults write com.superlogical.rex Workspace.lightThemeID merino-light
-defaults write com.superlogical.rex Workspace.interfaceStyle blendTheme
+defaults write com.superlogical.rex Workspace.interfaceStyle modern
 open -a "Rex Beta"
 ```
 
