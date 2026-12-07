@@ -11,6 +11,9 @@
     "npm:pi-web-access",
     "npm:@ff-labs/pi-fff"
   ],
+  "extensions": [
+    "-builtin:llama.cpp"
+  ],
   "theme": "zinc-jade",
   "outputPad": 0,
   "showHardwareCursor": true,
