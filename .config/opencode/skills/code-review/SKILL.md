@@ -72,11 +72,13 @@ If the answer is yes, propose the simpler alternative concretely — explain wha
 - Concurrency issues if applicable
 
 ### 4. Test quality
-- Tests actually test the intended behavior
-- Setup is clear and concise (refactored if repeated)
-- Tests are small and focused and provide confidence that the change works
-- Tests are clear and maintainable by humans
-- Tests serve as good documentation for the code behavior
+Read the repository's testing guide (such as `TESTING.md`) before reviewing tests, and treat test bloat as a real review issue, not a nit:
+- Repurpose before adding: when behavior changes, check whether an existing test should be updated or deleted instead of leaving old and new tests side by side
+- Test each rule at one layer: once a pure helper's unit test covers its edge cases, do not re-test those same cases through a mocked orchestrator or integration test; keep upper-layer tests focused on wiring and failure paths
+- Delete tests that do not earn their place: flag tests of library behavior, pass-through wiring with no decision, fake JS re-implementations of DB/API filters, or anything that would not fail for a real bug we own
+- Kill repeated setup: flag hand-built objects or presets copied across tests or files that should live in shared test support (factories/fixtures)
+- Collapse repetitive `it(...)` blocks: when 3+ tests run the same call with different inputs/outputs, push for a compact `it.each` table with a small local helper so someone can scan the cases in seconds
+- Tests actually prove the intended behavior and stay short, clear, and easy for humans to scan and maintain
 
 ### 5. Dependencies and Integration
 - New dependencies added
