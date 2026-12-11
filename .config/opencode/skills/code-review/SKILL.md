@@ -22,6 +22,13 @@ Activate this skill when:
 - Use the available GitLab or GitHub integration for remote metadata and diffs. Consult installed command help when needed
 - Read existing approved facts, plans, or Jira acceptance criteria as evidence of intent. Reviewing code does not require launching a Plannotator session; use its review UI only when James requests it
 
+## Lead with a quick TL;DR
+
+Assume James may only have shared a link and has zero context on the change. Always open your review — before any verdict or findings — with a 2–4 sentence plain-English TL;DR covering:
+- Why this change exists (the problem or goal)
+- What it does
+- How it works at a high level
+
 ## Check requirements as well as defects
 
 Compare the implementation with each agreed behavior: what is satisfied, missing, incorrect, or outside the requested scope? Follow the actual code path and relevant tests rather than treating a checked box or passing test as proof. If a requirement is unclear or unavailable, state the uncertainty instead of inventing one.
