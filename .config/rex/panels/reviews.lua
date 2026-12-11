@@ -1,14 +1,120 @@
 local panels = require("panels")
 
-local function load_queue(refresh)
-	local flag = refresh and "--refresh-json" or "--json"
-	local raw = panels.exec_zsh({ "review-queue", flag })
-	local items = assert(rex.json.decode(raw))
-	if not refresh and #items == 0 then
-		raw = panels.exec_zsh({ "review-queue", "--refresh-json" })
-		items = assert(rex.json.decode(raw))
+local REVIEW_STATE = os.getenv("HOME") .. "/repos/personal/agent-automations/review-queue/state"
+local REPO_NICKNAMES = {
+	["ai-command-center"] = "aicc",
+	["service-graylog"] = "graylog",
+	["avro-schemas"] = "avro",
+	["pii-tracking"] = "pii",
+}
+
+local function short_ref_for(full_ref)
+	local last = full_ref:match("[^/]+$") or full_ref
+	local repo, iid = last:match("^(.-)!(.*)$")
+	if not repo then
+		return last
 	end
-	return items
+	return (REPO_NICKNAMES[repo] or repo) .. "!" .. iid
+end
+
+local function read_first_line(path)
+	local f = io.open(path, "r")
+	if not f then
+		return nil
+	end
+	local line = f:read("*l")
+	f:close()
+	if line and line ~= "" then
+		return line
+	end
+	return nil
+end
+
+local function load_queue_local()
+	local qraw = panels.read_file(REVIEW_STATE .. "/queue.json")
+	if not qraw or qraw == "" then
+		return nil
+	end
+	local ok, queue = pcall(rex.json.decode, qraw)
+	if not ok or type(queue) ~= "table" or #queue == 0 then
+		return nil
+	end
+
+	local opened = {}
+	local opened_raw = panels.read_file(REVIEW_STATE .. "/opened")
+	if opened_raw then
+		for line in opened_raw:gmatch("[^\n]+") do
+			opened[line] = true
+		end
+	end
+
+	local flags = {}
+	local flags_raw = panels.read_file(REVIEW_STATE .. "/flags.json")
+	if flags_raw and flags_raw ~= "" then
+		local fok, fval = pcall(rex.json.decode, flags_raw)
+		if fok and type(fval) == "table" then
+			flags = fval
+		end
+	end
+
+	local tabs = {}
+	local tabs_raw = panels.read_file(REVIEW_STATE .. "/tabs.json")
+	if tabs_raw and tabs_raw ~= "" then
+		local tok, tval = pcall(rex.json.decode, tabs_raw)
+		if tok and type(tval) == "table" then
+			tabs = tval
+		end
+	end
+
+	local flagged_items, normal_items = {}, {}
+	for _, mr in ipairs(queue) do
+		local ref = mr.references and mr.references.full
+		if ref then
+			local brief_gist = read_first_line(REVIEW_STATE .. "/briefs/" .. ref:gsub("[/!]", "_") .. ".md")
+			local flag_reason = flags[ref]
+			local entry = {
+				ref = ref,
+				short_ref = short_ref_for(ref),
+				url = mr.web_url,
+				title = mr.title,
+				author = mr.author and mr.author.username or "",
+				author_name = mr.author and mr.author.name or "",
+				source_branch = mr.source_branch or "",
+				target_branch = mr.target_branch or "",
+				created_at = mr.created_at,
+				updated_at = mr.updated_at,
+				diff_stats = mr.diff_stats,
+				draft = mr.draft == true,
+				opened = opened[ref] == true,
+				flagged = flag_reason ~= nil,
+				flag_reason = flag_reason,
+				brief_gist = brief_gist,
+				has_brief = brief_gist ~= nil,
+				tab = tabs[ref],
+			}
+			if flag_reason ~= nil then
+				flagged_items[#flagged_items + 1] = entry
+			else
+				normal_items[#normal_items + 1] = entry
+			end
+		end
+	end
+
+	for _, item in ipairs(normal_items) do
+		flagged_items[#flagged_items + 1] = item
+	end
+	return flagged_items
+end
+
+local function load_queue(refresh)
+	if not refresh then
+		local cached = load_queue_local()
+		if cached ~= nil then
+			return cached
+		end
+	end
+	local raw = panels.exec_zsh({ "review-queue", "--refresh-json" })
+	return assert(rex.json.decode(raw))
 end
 
 local function live_window_map(mrs)
@@ -53,11 +159,12 @@ rex.action({
 	keywords = "gitlab mr merge request review panel fzf",
 	args = { select = "string?" },
 	run = function(_, args)
-		local program = "review-queue"
+		local argv = { "review-queue" }
 		if args.select then
-			program = program .. " --select " .. string.format("%q", args.select)
+			argv[#argv + 1] = "--select"
+			argv[#argv + 1] = args.select
 		end
-		panels.open("Review queue", program, { 0.06, 0.06, 0.88, 0.88 }, { replace = args.select ~= nil })
+		panels.open("Review queue", argv, { 0.06, 0.06, 0.88, 0.88 }, { replace = args.select ~= nil })
 	end,
 })
 

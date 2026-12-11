@@ -1,6 +1,47 @@
 local panels = require("panels")
 
+local TIMERS_INDEX = os.getenv("HOME") .. "/repos/personal/agent-automations/timers/state/index.json"
+
+local function format_ago(epoch, now)
+	local seconds = math.floor(now - epoch)
+	if seconds < 0 then
+		seconds = 0
+	end
+	if seconds >= 86400 then
+		return math.floor(seconds / 86400) .. "d ago"
+	elseif seconds >= 3600 then
+		return math.floor(seconds / 3600) .. "h ago"
+	elseif seconds >= 60 then
+		return math.floor(seconds / 60) .. "m ago"
+	end
+	return "just now"
+end
+
 local function load_timers()
+	local cached = panels.read_file(TIMERS_INDEX)
+	if cached and cached ~= "" then
+		local ok, state = pcall(rex.json.decode, cached)
+		if ok and type(state) == "table" and type(state.jobs) == "table" then
+			local now = os.time()
+			if type(state.snoozes_epoch) == "table" and type(state.snoozes) == "table" then
+				for k, exp in pairs(state.snoozes_epoch) do
+					if type(exp) == "number" and exp <= now then
+						state.snoozes[k] = nil
+					end
+				end
+			end
+			for _, job in ipairs(state.jobs) do
+				if type(job.last_started_epoch) == "number" then
+					job.last_run = format_ago(job.last_started_epoch, now)
+				end
+				if type(job.snoozed_until_epoch) == "number" and job.snoozed_until_epoch <= now then
+					job.snoozed_until = nil
+					job.directly_snoozed = false
+				end
+			end
+			return state
+		end
+	end
 	local raw = panels.exec_zsh({ "timers", "_json" })
 	return assert(rex.json.decode(raw))
 end
@@ -310,11 +351,11 @@ local function new_job_editor_flow()
 		return
 	end
 
-	local cmd = "timers edit " .. panels.shell_quote(name)
+	local argv = { "timers", "edit", name }
 	if scope == "personal" then
-		cmd = cmd .. " --personal"
+		argv[#argv + 1] = "--personal"
 	end
-	panels.open("Edit timer: " .. name, cmd, { 0.15, 0.12, 0.7, 0.76 }, { replace = true })
+	panels.open("Edit timer: " .. name, argv, { 0.15, 0.12, 0.7, 0.76 }, { replace = true })
 end
 
 local function job_action_flow(job, state)
@@ -384,7 +425,7 @@ local function job_action_flow(job, state)
 	if action == "run" then
 		panels.exec_zsh({ "timers", "run", job.name })
 	elseif action == "log" then
-		panels.open("Log: " .. job.name, "less +G " .. panels.shell_quote(job.log_path), { 0.1, 0.1, 0.8, 0.8 }, { replace = true })
+		panels.open("Log: " .. job.name, { "less", "+G", job.log_path }, { 0.1, 0.1, 0.8, 0.8 }, { replace = true })
 	elseif action == "unsnooze" then
 		panels.exec_zsh({ "timers", "unsnooze", job.name })
 	elseif action == "snooze" then
@@ -392,7 +433,7 @@ local function job_action_flow(job, state)
 	elseif action == "toggle" then
 		panels.exec_zsh({ "timers", "toggle", job.name })
 	elseif action == "edit" then
-		panels.open("Edit timer: " .. job.name, "timers edit " .. panels.shell_quote(job.name), { 0.15, 0.12, 0.7, 0.76 }, { replace = true })
+		panels.open("Edit timer: " .. job.name, { "timers", "edit", job.name }, { 0.15, 0.12, 0.7, 0.76 }, { replace = true })
 	elseif action == "delete" then
 		local confirm = rex.ui.pick({
 			title = "Delete " .. job.name .. "?",
