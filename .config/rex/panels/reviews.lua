@@ -57,7 +57,7 @@ rex.action({
 		if args.select then
 			program = program .. " --select " .. string.format("%q", args.select)
 		end
-		panels.open("Review queue", program, { 0.1, 0.08, 0.8, 0.84 }, { replace = args.select ~= nil })
+		panels.open("Review queue", program, { 0.06, 0.06, 0.88, 0.88 }, { replace = args.select ~= nil })
 	end,
 })
 
@@ -93,6 +93,13 @@ rex.action({
 					detail = "draft"
 				else
 					detail = "@" .. mr.author
+				end
+
+				local diff_text = mr.diff_stats
+					and ("+" .. tostring(mr.diff_stats.additions) .. " -" .. tostring(mr.diff_stats.deletions))
+					or nil
+				if diff_text then
+					detail = diff_text .. " · " .. detail
 				end
 
 				local subtitle = mr.brief_gist
