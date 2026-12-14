@@ -386,8 +386,8 @@ M.fugitive = {
 			"copy gitlab link in default branch",
 		},
 		["<leader>gY"] = { "<cmd>.GBrowse! HEAD:%<CR>", "copy gitlab link at current commit" },
-		["<leader>gdl"] = { "<cmd>:diffget //2<CR>", "take change from left (HEAD aka MASTER)" },
-		["<leader>gdr"] = { "<cmd>:diffget //3<CR>", "take change from right (BRANCH aka my changes)" },
+		["<leader>gml"] = { "<cmd>:diffget //2<CR>", "take change from left (HEAD aka MASTER)" },
+		["<leader>gmr"] = { "<cmd>:diffget //3<CR>", "take change from right (BRANCH aka my changes)" },
 	},
 	v = {
 		["<leader>gy"] = { "<cmd>'<,'>GBrowse! HEAD:%<CR>", "copy gitlab link with line number" },

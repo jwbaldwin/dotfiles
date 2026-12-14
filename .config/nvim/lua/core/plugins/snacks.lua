@@ -67,12 +67,18 @@ return {
 					title = "JJ Diff (Files)",
 					finder = function(opts, ctx)
 						local jj_dir = vim.fn.finddir(".jj", ".;")
-						local cwd = jj_dir ~= "" and vim.fn.fnamemodify(jj_dir, ":h") or vim.uv.cwd()
+						local cwd = jj_dir ~= "" and vim.fn.fnamemodify(jj_dir, ":p:h:h") or vim.uv.cwd()
 						ctx.picker:set_cwd(cwd)
+
+						local args = { "diff", "--name-only" }
+						local check = vim.system({ "jj", "diff", "--name-only" }, { cwd = cwd, text = true }):wait()
+						if check.code == 0 and vim.trim(check.stdout or "") == "" then
+							args = { "diff", "--from", "trunk()", "--to", "@", "--name-only" }
+						end
 
 						return require("snacks.picker.source.proc").proc(ctx:opts({
 							cmd = "jj",
-							args = { "diff", "--name-only" },
+							args = args,
 							cwd = cwd,
 							transform = function(item)
 								item.cwd = cwd
@@ -118,11 +124,18 @@ return {
 					finder = function(opts, ctx)
 						local Diff = require("snacks.picker.source.diff")
 						local jj_dir = vim.fn.finddir(".jj", ".;")
-						local cwd = jj_dir ~= "" and vim.fn.fnamemodify(jj_dir, ":h") or vim.uv.cwd()
+						local cwd = jj_dir ~= "" and vim.fn.fnamemodify(jj_dir, ":p:h:h") or vim.uv.cwd()
 						ctx.picker:set_cwd(cwd)
+
+						local args = { "diff", "--git" }
+						local check = vim.system({ "jj", "diff", "--name-only" }, { cwd = cwd, text = true }):wait()
+						if check.code == 0 and vim.trim(check.stdout or "") == "" then
+							args = { "diff", "--from", "trunk()", "--to", "@", "--git" }
+						end
+
 						return Diff.diff(ctx:opts({
 							cmd = "jj",
-							args = { "diff", "--git" },
+							args = args,
 							cwd = cwd,
 						}), ctx)
 					end,

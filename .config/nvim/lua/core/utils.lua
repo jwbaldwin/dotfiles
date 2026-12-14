@@ -37,7 +37,7 @@ end
 
 local function find_jj_root()
 	local jj_dir = vim.fn.finddir(".jj", ".;")
-	return jj_dir ~= "" and vim.fn.fnamemodify(jj_dir, ":h") or vim.uv.cwd()
+	return jj_dir ~= "" and vim.fn.fnamemodify(jj_dir, ":p:h:h") or vim.uv.cwd()
 end
 
 local function first_changed_line_offset(diff)
