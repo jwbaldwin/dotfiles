@@ -13,6 +13,50 @@ local tab_style = "vertical" -- "horizontal" when tabs are on top
 local tab_actions = tab_style == "vertical" and { up = "client.tab.previous", down = "client.tab.next" }
 	or { left = "client.tab.previous", right = "client.tab.next" }
 
+local function is_passthrough_foreground()
+	local process = rex.block.call(terminal, "process", {})
+	local name = process and process.foreground and process.foreground.name:lower() or ""
+	local editor = name:gsub("^g", ""):gsub("diff$", "")
+	return editors[editor] or name:find("fzf", 1, true) ~= nil
+end
+
+local function find_app_client(block_id)
+	if block_id then
+		local desc = rex.session.describe_block({ block_id = block_id })
+		if desc and desc.block and desc.block.owner then
+			return desc.block.owner
+		end
+	end
+	local listed = rex.session.list_clients({})
+	if listed and listed.clients then
+		for _, client in ipairs(listed.clients) do
+			if client.info and client.info.kind == "app" then
+				return client.client_id
+			end
+		end
+	end
+	return nil
+end
+
+local function navigate_focus(ctx, direction)
+	assert(keys[direction], "Unknown navigation direction")
+	local focused = assert(rex.session.focus_block({ block_id = ctx.block_id }))
+	local moved = assert(rex.session.focus_direction({ direction = direction, wrap = false }))
+	local tab_action = tab_actions[direction]
+	if moved.revision == focused.revision and tab_action then
+		if ctx.origin == "key" then
+			rex.client.queue(tab_action)
+		else
+			local app_client = find_app_client(ctx.block_id)
+			if app_client then
+				assert(rex.call("client.perform", { client_id = app_client, action = tab_action }))
+			else
+				rex.client.queue(tab_action)
+			end
+		end
+	end
+end
+
 -- This is the c-hjkl navigation that lets me move between panes and tabs
 rex.action({
 	name = "navigate",
@@ -20,29 +64,18 @@ rex.action({
 	args = { direction = "string" },
 	repeats = true,
 	run = function(ctx, args)
-		local direction = args.direction
-		assert(keys[direction], "Unknown navigation direction")
-		-- Physical keys go to Vim first; commands from Vim must not be sent back.
-		if ctx.origin == "key" then
-			local process = assert(rex.block.call(terminal, "process", {}))
-			local name = process.foreground and process.foreground.name:lower() or ""
-			local editor = name:gsub("^g", ""):gsub("diff$", "")
-			if editors[editor] or name:find("fzf", 1, true) then
-				rex.client.queue("pane.send_key", { key = keys[direction] })
-				return
-			end
-		end
-
-		local focused = assert(rex.session.focus_block({ block_id = ctx.block_id }))
-		local moved = assert(rex.session.focus_direction({ direction = direction, wrap = false }))
-		if moved.revision == focused.revision and tab_actions[direction] then
-			rex.client.queue(tab_actions[direction])
-		end
+		navigate_focus(ctx, args.direction)
 	end,
 })
 
 for direction, key in pairs(keys) do
-	rex.bind(key, "navigate", { direction = direction })
+	rex.bind(key, function(ctx)
+		if is_passthrough_foreground() then
+			return false
+		end
+		navigate_focus(ctx, direction)
+		return true
+	end)
 end
 
 rex.action({
