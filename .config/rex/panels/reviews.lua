@@ -168,111 +168,132 @@ rex.action({
 	end,
 })
 
+local function pick_mr_flow(ctx, initial_refresh, with_browser)
+	local refresh = initial_refresh == true
+	while true do
+		local mrs = load_queue(refresh)
+		local live = live_window_map(mrs)
+		local by_ref = {}
+		local items = {}
+
+		for _, mr in ipairs(mrs) do
+			by_ref[mr.ref] = mr
+			local is_live = mr.tab
+				and mr.tab.rex_session
+				and mr.tab.window_id
+				and live[mr.tab.rex_session .. "\0" .. mr.tab.window_id]
+			local detail
+			if mr.flagged then
+				detail = "↻ re-review"
+			elseif is_live then
+				detail = "● open"
+			elseif mr.opened then
+				detail = "● opened"
+			elseif mr.draft then
+				detail = "draft"
+			else
+				detail = "@" .. mr.author
+			end
+
+			local diff_text = mr.diff_stats
+				and ("+" .. tostring(mr.diff_stats.additions) .. " -" .. tostring(mr.diff_stats.deletions))
+				or nil
+			if diff_text then
+				detail = diff_text .. " · " .. detail
+			end
+
+			local subtitle = mr.brief_gist
+			if not subtitle or subtitle == "" then
+				subtitle = "@" .. mr.author .. " · " .. mr.source_branch .. " → " .. mr.target_branch
+			end
+
+			items[#items + 1] = {
+				id = mr.ref,
+				title = mr.short_ref .. "  " .. mr.title,
+				subtitle = subtitle,
+				icon = mr.flagged and "star" or "branch",
+				detail = detail,
+			}
+		end
+
+		items[#items + 1] = {
+			id = "__refresh__",
+			title = "Refresh queue from GitLab",
+			subtitle = "Fetch latest MRs waiting on your review",
+			icon = "globe",
+		}
+
+		local chosen = rex.ui.pick({
+			title = with_browser and "Review Queue (+ GitLab pane)" or "Review Queue",
+			placeholder = "Filter MRs by repo, title, author, or brief",
+			items = items,
+		})
+		if chosen == nil then
+			return
+		end
+
+		if chosen == "__refresh__" then
+			refresh = true
+		else
+			local mr = by_ref[chosen]
+			if not mr then
+				return
+			end
+			local tab = mr.tab
+			local is_live = tab
+				and tab.rex_session
+				and tab.window_id
+				and live[tab.rex_session .. "\0" .. tab.window_id]
+			if is_live and not mr.flagged and not with_browser then
+				rex.session.focus_window({
+					session_id = tab.rex_session,
+					window_id = tab.window_id,
+				})
+				if ctx.client_id then
+					rex.client.queue("session.select", {
+						session_id = tab.rex_session,
+						window_id = tab.window_id,
+					})
+				end
+				return
+			end
+
+			local argv = { "review-queue", "--open" }
+			if with_browser then
+				argv[#argv + 1] = "--browser"
+			end
+			argv[#argv + 1] = mr.ref
+			argv[#argv + 1] = mr.url
+			if ctx.session_id then
+				argv[#argv + 1] = ctx.session_id
+			end
+			panels.exec_zsh(argv)
+			return
+		end
+	end
+end
+
 rex.action({
 	name = "review_pick",
 	title = "Reviews: Pick MR…",
 	category = "Reviews",
 	description = "Pick an MR from the command palette, focusing its live review tab if already open",
 	keywords = "gitlab mr merge request review pick open focus",
+	args = { refresh = "boolean?", browser = "boolean?" },
+	run = function(ctx, args)
+		pick_mr_flow(ctx, args.refresh, args.browser == true)
+	end,
+})
+
+rex.action({
+	name = "review_pick_browser",
+	title = "Reviews: Pick MR + GitLab…",
+	category = "Reviews",
+	description = "Pick an MR and open pi alongside GitLab in terminal-browser on the right",
+	keywords = "gitlab mr merge request review pick open browser diff split",
 	args = { refresh = "boolean?" },
 	run = function(ctx, args)
-		local refresh = args.refresh == true
-		while true do
-			local mrs = load_queue(refresh)
-			local live = live_window_map(mrs)
-			local by_ref = {}
-			local items = {}
-
-			for _, mr in ipairs(mrs) do
-				by_ref[mr.ref] = mr
-				local is_live = mr.tab
-					and mr.tab.rex_session
-					and mr.tab.window_id
-					and live[mr.tab.rex_session .. "\0" .. mr.tab.window_id]
-				local detail
-				if mr.flagged then
-					detail = "↻ re-review"
-				elseif is_live then
-					detail = "● open"
-				elseif mr.opened then
-					detail = "● opened"
-				elseif mr.draft then
-					detail = "draft"
-				else
-					detail = "@" .. mr.author
-				end
-
-				local diff_text = mr.diff_stats
-					and ("+" .. tostring(mr.diff_stats.additions) .. " -" .. tostring(mr.diff_stats.deletions))
-					or nil
-				if diff_text then
-					detail = diff_text .. " · " .. detail
-				end
-
-				local subtitle = mr.brief_gist
-				if not subtitle or subtitle == "" then
-					subtitle = "@" .. mr.author .. " · " .. mr.source_branch .. " → " .. mr.target_branch
-				end
-
-				items[#items + 1] = {
-					id = mr.ref,
-					title = mr.short_ref .. "  " .. mr.title,
-					subtitle = subtitle,
-					icon = mr.flagged and "star" or "branch",
-					detail = detail,
-				}
-			end
-
-			items[#items + 1] = {
-				id = "__refresh__",
-				title = "Refresh queue from GitLab",
-				subtitle = "Fetch latest MRs waiting on your review",
-				icon = "globe",
-			}
-
-			local chosen = rex.ui.pick({
-				title = "Review Queue",
-				placeholder = "Filter MRs by repo, title, author, or brief",
-				items = items,
-			})
-			if chosen == nil then
-				return
-			end
-
-			if chosen == "__refresh__" then
-				refresh = true
-			else
-				local mr = by_ref[chosen]
-				if not mr then
-					return
-				end
-				local tab = mr.tab
-				local is_live = tab
-					and tab.rex_session
-					and tab.window_id
-					and live[tab.rex_session .. "\0" .. tab.window_id]
-				if is_live and not mr.flagged then
-					rex.session.focus_window({
-						session_id = tab.rex_session,
-						window_id = tab.window_id,
-					})
-					if ctx.client_id then
-						rex.client.queue("session.select", {
-							session_id = tab.rex_session,
-							window_id = tab.window_id,
-						})
-					end
-					return
-				end
-
-				local argv = { "review-queue", "--open", mr.ref, mr.url }
-				if ctx.session_id then
-					argv[#argv + 1] = ctx.session_id
-				end
-				panels.exec_zsh(argv)
-				return
-			end
-		end
+		pick_mr_flow(ctx, args.refresh, true)
 	end,
 })
 
